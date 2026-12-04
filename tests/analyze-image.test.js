@@ -3,6 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockCreate = vi.fn();
 
 vi.mock('../api/_lib/openai.js', () => ({
+  CHAT_MODEL: 'gemini-2.5-flash',
+  IMAGE_MODEL: 'gemini-2.5-flash-image',
+  getGeminiApiKey: () => 'test-gemini-key',
   getOpenAIClient: vi.fn(() => ({
     chat: {
       completions: {

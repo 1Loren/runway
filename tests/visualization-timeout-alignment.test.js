@@ -4,7 +4,7 @@ import { resolve } from 'path';
 
 /**
  * Timeout invariants:
- *   OPENAI_TIMEOUT_MS  <  Vercel maxDuration  <  CLIENT_TIMEOUT_MS
+ *   IMAGE_TIMEOUT_MS  <  Vercel maxDuration  <  CLIENT_TIMEOUT_MS
  *
  * These tests guard against regressions where timeout values drift
  * out of alignment and cause confusing cascading failures.
@@ -19,7 +19,7 @@ function extractConstant(filePath, name) {
   return Number(match[1].replace(/_/g, ''));
 }
 
-const OPENAI_TIMEOUT = extractConstant('api/generate-outfit-visualization.js', 'OPENAI_TIMEOUT_MS');
+const OPENAI_TIMEOUT = extractConstant('api/generate-outfit-visualization.js', 'IMAGE_TIMEOUT_MS');
 const CLIENT_TIMEOUT = extractConstant('src/lib/visualization.js', 'CLIENT_TIMEOUT_MS');
 
 // Vercel maxDuration from vercel.json (in seconds)

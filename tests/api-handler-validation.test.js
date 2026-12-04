@@ -7,6 +7,9 @@ vi.mock('@vercel/blob', () => ({
 }));
 
 vi.mock('../api/_lib/openai.js', () => ({
+  CHAT_MODEL: 'gemini-2.5-flash',
+  IMAGE_MODEL: 'gemini-2.5-flash-image',
+  getGeminiApiKey: () => 'test-gemini-key',
   getOpenAIClient: vi.fn(() => ({}))
 }));
 
@@ -101,13 +104,17 @@ describe('API handler validation', () => {
     globalThis.fetch = vi.fn((url) => {
       // HEAD request for reference photo validation
       if (url === validBody.referencePhotoUrl) {
-        return Promise.resolve({ ok: true });
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
       }
       // OpenAI API call
       return Promise.resolve({
         ok: true,
         json: () => Promise.resolve({
-          data: [{ b64_json: Buffer.from('fake-image').toString('base64') }]
+          candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake-image').toString('base64') } }] } }]
         })
       });
     });
@@ -120,10 +127,10 @@ describe('API handler validation', () => {
     expect(res.body.imageUrl).toContain('/visualizations/v2/');
     expect(res.body.generatedAt).toBeDefined();
 
-    const openAICall = globalThis.fetch.mock.calls.find(([url]) => url === 'https://api.openai.com/v1/images/edits');
-    expect(openAICall).toBeDefined();
-    const openAIRequestBody = JSON.parse(openAICall[1].body);
-    expect(openAIRequestBody.size).toBe('1024x1536');
+    const geminiCall = globalThis.fetch.mock.calls.find(([url]) => url.includes('generativelanguage.googleapis.com'));
+    expect(geminiCall).toBeDefined();
+    const geminiRequestBody = JSON.parse(geminiCall[1].body);
+    expect(geminiRequestBody.generationConfig.responseModalities).toEqual(['IMAGE']);
 
     expect(put).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0][0]).toContain('runway/visualizations/v2/');
@@ -137,7 +144,11 @@ describe('API handler validation', () => {
       let openAICallCount = 0;
       globalThis.fetch = vi.fn((url) => {
         if (url === validBody.referencePhotoUrl) {
-          return Promise.resolve({ ok: true });
+          return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
         }
         openAICallCount++;
         return Promise.resolve({
@@ -169,7 +180,11 @@ describe('API handler validation', () => {
       let openAICallCount = 0;
       globalThis.fetch = vi.fn((url) => {
         if (url === validBody.referencePhotoUrl) {
-          return Promise.resolve({ ok: true });
+          return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
         }
         openAICallCount++;
         if (openAICallCount === 1) {
@@ -187,7 +202,7 @@ describe('API handler validation', () => {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({
-            data: [{ b64_json: Buffer.from('fake-image').toString('base64') }]
+            candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake-image').toString('base64') } }] } }]
           })
         });
       });
@@ -210,7 +225,11 @@ describe('API handler validation', () => {
     try {
       globalThis.fetch = vi.fn((url) => {
         if (url === validBody.referencePhotoUrl) {
-          return Promise.resolve({ ok: true });
+          return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
         }
         return Promise.resolve({
           ok: false,
@@ -246,7 +265,11 @@ describe('API handler validation', () => {
       let openAICallCount = 0;
       globalThis.fetch = vi.fn((url) => {
         if (url === validBody.referencePhotoUrl) {
-          return Promise.resolve({ ok: true });
+          return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
         }
         openAICallCount++;
         return Promise.resolve({
@@ -280,7 +303,11 @@ describe('API handler validation', () => {
   it('returns 500 on non-retryable OpenAI error (e.g., 400)', async () => {
     globalThis.fetch = vi.fn((url) => {
       if (url === validBody.referencePhotoUrl) {
-        return Promise.resolve({ ok: true });
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
       }
       return Promise.resolve({
         ok: false,
@@ -299,7 +326,11 @@ describe('API handler validation', () => {
   it('returns 500 when OpenAI response has no b64_json', async () => {
     globalThis.fetch = vi.fn((url) => {
       if (url === validBody.referencePhotoUrl) {
-        return Promise.resolve({ ok: true });
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
       }
       return Promise.resolve({
         ok: true,

@@ -6,6 +6,9 @@ vi.mock('@vercel/blob', () => ({
 }));
 
 vi.mock('../api/_lib/openai.js', () => ({
+  CHAT_MODEL: 'gemini-2.5-flash',
+  IMAGE_MODEL: 'gemini-2.5-flash-image',
+  getGeminiApiKey: () => 'test-gemini-key',
   getOpenAIClient: vi.fn(() => ({})),
 }));
 
@@ -74,7 +77,7 @@ describe('POST /api/generate-item-image', () => {
     globalThis.fetch = vi.fn(() => Promise.resolve({
       ok: true,
       json: () => Promise.resolve({
-        data: [{ b64_json: Buffer.from('fake-image').toString('base64') }],
+        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake-image').toString('base64') } }] } }],
       }),
     }));
 
@@ -84,12 +87,12 @@ describe('POST /api/generate-item-image', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.imageUrl).toBe('https://blob.vercel-storage.com/runway/item-images/test.png');
 
-    const openAICall = globalThis.fetch.mock.calls[0];
-    expect(openAICall[0]).toBe('https://api.openai.com/v1/images/generations');
-    const requestBody = JSON.parse(openAICall[1].body);
-    expect(requestBody.size).toBe('1024x1024');
-    expect(requestBody.quality).toBe('medium');
-    expect(requestBody.model).toBe('gpt-image-1.5');
+    const geminiCall = globalThis.fetch.mock.calls[0];
+    expect(geminiCall[0]).toContain('generativelanguage.googleapis.com');
+    expect(geminiCall[0]).toContain(':generateContent');
+    const requestBody = JSON.parse(geminiCall[1].body);
+    expect(requestBody.generationConfig.responseModalities).toEqual(['IMAGE']);
+    expect(requestBody.contents[0].parts[0].text).toContain('White T-Shirt');
 
     expect(put).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0][0]).toContain('runway/item-images/');
@@ -117,7 +120,7 @@ describe('POST /api/generate-item-image', () => {
     const res = mockRes();
     await handler(mockReq({ body: { item: validItem } }), res);
     expect(res.statusCode).toBe(500);
-    expect(res.body.message).toContain('Invalid response from OpenAI API');
+    expect(res.body.message).toContain('Invalid response from Gemini API');
   });
 
   it('returns 500 on non-retryable OpenAI error', async () => {

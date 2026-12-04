@@ -82,8 +82,10 @@ describe('POST /api/enhance-item-image — successful generation', () => {
   it('returns 200 with imageUrl on success', async () => {
     globalThis.fetch = vi.fn(() => Promise.resolve({
       ok: true,
+      headers: { get: () => 'image/jpeg' },
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       json: () => Promise.resolve({
-        data: [{ b64_json: Buffer.from('fake-image-data').toString('base64') }]
+        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake-image-data').toString('base64') } }] } }]
       }),
     }));
 
@@ -97,33 +99,34 @@ describe('POST /api/enhance-item-image — successful generation', () => {
   it('calls OpenAI images/edits endpoint with correct parameters', async () => {
     globalThis.fetch = vi.fn(() => Promise.resolve({
       ok: true,
+      headers: { get: () => 'image/jpeg' },
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       json: () => Promise.resolve({
-        data: [{ b64_json: Buffer.from('fake').toString('base64') }]
+        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake').toString('base64') } }] } }]
       }),
     }));
 
     const res = mockRes();
     await handler(mockReq({ body: validBody }), res);
 
-    const openAICall = globalThis.fetch.mock.calls.find(([url]) =>
-      url === 'https://api.openai.com/v1/images/edits'
+    const geminiCall = globalThis.fetch.mock.calls.find(([url]) =>
+      url.includes('generativelanguage.googleapis.com')
     );
-    expect(openAICall).toBeDefined();
+    expect(geminiCall).toBeDefined();
 
-    const requestBody = JSON.parse(openAICall[1].body);
-    expect(requestBody.model).toBe('gpt-image-1.5');
-    expect(requestBody.images).toEqual([{ image_url: validBody.imageUrl }]);
-    expect(requestBody.input_fidelity).toBe('high');
-    expect(requestBody.size).toBe('1024x1024');
-    expect(requestBody.quality).toBe('medium');
-    expect(requestBody.prompt).toBe(ENHANCE_ITEM_IMAGE_PROMPT);
+    const requestBody = JSON.parse(geminiCall[1].body);
+    expect(requestBody.generationConfig.responseModalities).toEqual(['IMAGE']);
+    expect(requestBody.contents[0].parts[0].text).toBe(ENHANCE_ITEM_IMAGE_PROMPT);
+    expect(requestBody.contents[0].parts[1].inlineData.data).toBeDefined();
   });
 
   it('uploads result to Vercel Blob under enhanced prefix', async () => {
     globalThis.fetch = vi.fn(() => Promise.resolve({
       ok: true,
+      headers: { get: () => 'image/jpeg' },
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       json: () => Promise.resolve({
-        data: [{ b64_json: Buffer.from('img').toString('base64') }]
+        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('img').toString('base64') } }] } }]
       }),
     }));
 
@@ -164,6 +167,8 @@ describe('POST /api/enhance-item-image — error handling', () => {
   it('returns 500 when OpenAI returns unexpected response shape', async () => {
     globalThis.fetch = vi.fn(() => Promise.resolve({
       ok: true,
+      headers: { get: () => 'image/jpeg' },
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       json: () => Promise.resolve({ data: [] }),
     }));
 

@@ -19,6 +19,9 @@ const verifyAuthMock = vi.fn(async (req, res) => {
 });
 
 vi.mock('../api/_lib/openai.js', () => ({
+  CHAT_MODEL: 'gemini-2.5-flash',
+  IMAGE_MODEL: 'gemini-2.5-flash-image',
+  getGeminiApiKey: () => 'test-gemini-key',
   getOpenAIClient: vi.fn(() => ({
     chat: {
       completions: {
@@ -360,12 +363,20 @@ describe('dev/prod runtime parity', () => {
         return nativeFetch(input, init);
       }
 
-      if (url === 'https://api.openai.com/v1/images/edits') {
+      if (url.includes('generativelanguage.googleapis.com')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({
-            data: [{ b64_json: Buffer.from('fake-image-data').toString('base64') }],
+            candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('fake-image-data').toString('base64') } }] } }],
           }),
+        });
+      }
+
+      if (url === 'https://blob.vercel-storage.com/runway/uploads/shirt.jpg') {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'image/jpeg' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
         });
       }
 
