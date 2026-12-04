@@ -606,12 +606,19 @@ export async function fetchOutfitHistory() {
 
 // ── Weekly Calendar ──────────────────────────────────────
 
+function formatLocalDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function getWeekStart(date = new Date()) {
   const d = new Date(date);
   const day = d.getDay(); // 0=Sun, 1=Mon...
   const diff = d.getDate() - day + (day === 0 ? -6 : 1);
   d.setDate(diff);
-  return d.toISOString().slice(0, 10);
+  return formatLocalDate(d);
 }
 
 export function getCalendarDayLabel(weekStart, dayIndex) {
@@ -623,13 +630,13 @@ export function getCalendarDayLabel(weekStart, dayIndex) {
 export function getWeekEnd(weekStart) {
   const [y, m, d] = weekStart.split('-').map(Number);
   const end = new Date(y, m - 1, d + 6);
-  return end.toISOString().slice(0, 10);
+  return formatLocalDate(end);
 }
 
 export function shiftWeek(weekStart, direction) {
   const [y, m, d] = weekStart.split('-').map(Number);
   const shifted = new Date(y, m - 1, d + (direction * 7));
-  return shifted.toISOString().slice(0, 10);
+  return formatLocalDate(shifted);
 }
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
