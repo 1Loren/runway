@@ -12,7 +12,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.js'],
     env: {
-      OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? '',
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? 'test-gemini-key',
     },
   },
 });

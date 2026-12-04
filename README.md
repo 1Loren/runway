@@ -141,7 +141,7 @@ runway/
 
 - Node.js 18+
 - A [Supabase](https://supabase.com) project
-- An [OpenAI](https://platform.openai.com) API key
+- A [Google Gemini](https://aistudio.google.com/apikey) API key
 - A [Vercel](https://vercel.com) account (for Blob storage and deployment)
 - An [OpenWeatherMap](https://openweathermap.org/api) API key (optional, for weather features)
 
@@ -183,7 +183,7 @@ Create a `.env.local` file in the project root:
 |----------|----------|-------------|
 | `VITE_SUPABASE_URL` | Yes | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Yes | Supabase anonymous/public key |
-| `OPENAI_API_KEY` | Yes | OpenAI API key (chat, vision, image generation) |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key (chat, vision, image generation) |
 | `VERCEL_BLOB_READ_WRITE_TOKEN` | Yes | Vercel Blob storage token |
 | `VITE_OPENWEATHERMAP_API_KEY` | No | OpenWeatherMap API key (enables weather features) |
 
