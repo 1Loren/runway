@@ -1,4 +1,4 @@
-import { getOpenAIClient } from '../openai.js';
+import { getOpenAIClient, CHAT_MODEL } from '../openai.js';
 import { buildWeeklyCalendarPrompt } from '../prompts.js';
 import { parseOutfitResponse } from '../parse-outfits.js';
 
@@ -20,7 +20,7 @@ export async function handleGenerateWeeklyOutfits(req, res) {
     const systemPrompt = buildWeeklyCalendarPrompt({ wardrobeItems, profile, forecasts, lockedOutfits });
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-5.2',
+      model: CHAT_MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: 'Plan my outfits for this week.' },
@@ -38,7 +38,7 @@ export async function handleGenerateWeeklyOutfits(req, res) {
     console.error('[/api/generate-weekly-outfits] Error:', error?.message || error);
 
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
     if (error?.status === 429) {
       return res.status(429).json({ error: 'Rate limited. Please try again in a moment.' });

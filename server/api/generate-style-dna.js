@@ -1,4 +1,4 @@
-import { getOpenAIClient } from '../openai.js';
+import { getOpenAIClient, CHAT_MODEL } from '../openai.js';
 import { buildStyleDnaPrompt } from '../prompts.js';
 
 /**
@@ -19,7 +19,7 @@ export async function handleGenerateStyleDna(req, res) {
     const systemPrompt = buildStyleDnaPrompt({ wardrobeItems, profile, outfitHistory });
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-5.2',
+      model: CHAT_MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: 'Analyze my wardrobe and generate my Style DNA report.' },
@@ -46,7 +46,7 @@ export async function handleGenerateStyleDna(req, res) {
     console.error('[/api/generate-style-dna] Error:', error?.message || error);
 
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
     if (error?.status === 429) {
       return res.status(429).json({ error: 'Rate limited. Please try again in a moment.' });
