@@ -1,4 +1,4 @@
-import { getOpenAIClient } from '../_lib/openai.js';
+import { getOpenAIClient, CHAT_MODEL } from '../_lib/openai.js';
 import { buildSystemPrompt } from '../_lib/prompts.js';
 import { parseOutfitResponse } from '../_lib/parse-outfits.js';
 import { verifyAuth } from '../_lib/auth.js';
@@ -121,7 +121,7 @@ export default async function handler(req, res) {
 
     // Create streaming completion
     const stream = await openai.chat.completions.create({
-      model: 'gpt-5.2',
+      model: CHAT_MODEL,
       messages: apiMessages,
       temperature: 0.7,
       max_completion_tokens: 2000,
@@ -169,7 +169,7 @@ export default async function handler(req, res) {
     let errorMessage = 'Failed to generate outfit recommendations';
 
     if (error?.status === 401) {
-      errorMessage = 'Invalid OpenAI API key';
+      errorMessage = 'Invalid Gemini API key';
     } else if (error?.status === 429) {
       errorMessage = 'Rate limited. Please try again in a moment.';
     }
