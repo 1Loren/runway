@@ -1,4 +1,4 @@
-import { getOpenAIClient } from './_lib/openai.js';
+import { getOpenAIClient, CHAT_MODEL } from './_lib/openai.js';
 import { verifyAuth } from './_lib/auth.js';
 
 const ANALYZE_IMAGE_PROMPT = `You are a clothing identification assistant. Analyze the clothing item in the image and return a JSON object with these exact fields:
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
     const openai = getOpenAIClient();
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-5.2',
+      model: CHAT_MODEL,
       messages: [
         { role: 'system', content: ANALYZE_IMAGE_PROMPT },
         {
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
     console.error('[/api/analyze-image] Error:', error?.message || error);
 
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
     if (error?.status === 429) {
       return res.status(429).json({ error: 'Rate limited. Please try again in a moment.' });

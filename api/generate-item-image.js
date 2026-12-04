@@ -1,9 +1,10 @@
 import { put } from '@vercel/blob';
 import { randomUUID } from 'crypto';
 import { verifyAuth } from './_lib/auth.js';
+import { generateGeminiImage } from './_lib/gemini-image.js';
 
 const ITEM_IMAGE_BLOB_PREFIX = 'runway/item-images';
-const OPENAI_TIMEOUT_MS = 50_000;
+const IMAGE_TIMEOUT_MS = 50_000;
 
 function buildItemImagePrompt(item) {
   return `Professional e-commerce product photograph of a ${item.name}.
@@ -47,40 +48,13 @@ export default async function handler(req, res) {
     const prompt = buildItemImagePrompt(item);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS);
 
     try {
-      const apiResponse = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'gpt-image-1.5',
-          prompt,
-          n: 1,
-          size: '1024x1024',
-          quality: 'medium',
-        }),
+      const imageBuffer = await generateGeminiImage({
+        prompt,
         signal: controller.signal,
       });
-
-      if (!apiResponse.ok) {
-        const errBody = await apiResponse.json().catch(() => ({}));
-        const errMsg = errBody.error?.message || `OpenAI API returned ${apiResponse.status}`;
-        const err = new Error(errMsg);
-        err.status = apiResponse.status;
-        throw err;
-      }
-
-      const response = await apiResponse.json();
-
-      if (!response?.data?.[0]?.b64_json) {
-        throw new Error('Invalid response from OpenAI API');
-      }
-
-      const imageBuffer = Buffer.from(response.data[0].b64_json, 'base64');
 
       const blob = await put(
         `${ITEM_IMAGE_BLOB_PREFIX}/${randomUUID()}.png`,
@@ -119,7 +93,7 @@ export default async function handler(req, res) {
       });
     }
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
 
     return res.status(500).json({

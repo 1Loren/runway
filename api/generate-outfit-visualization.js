@@ -1,11 +1,12 @@
 import { put } from '@vercel/blob';
 import { randomUUID } from 'crypto';
 import { verifyAuth } from './_lib/auth.js';
+import { getGeminiApiKey } from './_lib/openai.js';
+import { GEMINI_GENERATE_CONTENT_URL, buildGeminiImageRequestBody, parseGeminiImageResponse } from './_lib/gemini-image.js';
 
 const VALID_POSES = ['front', 'angle', 'seated'];
 const VISUALIZATION_OUTPUT_SIZE = '1024x1536';
 const VISUALIZATION_BLOB_PREFIX = 'runway/visualizations/v2';
-const OPENAI_IMAGE_EDITS_URL = 'https://api.openai.com/v1/images/edits';
 
 const POSE_CONFIGS = {
   front: {
@@ -71,7 +72,7 @@ Style direction: ${outfit.vibe || 'casual'}, photorealistic editorial look.${con
 The replacement garments must drape naturally on the existing body with physically correct wrinkles, shadows, and fabric weight. Match the scene lighting on the new clothing surfaces exactly.${faceGuardBlock}`.trim();
 }
 
-const OPENAI_TIMEOUT_MS = 55_000;
+const IMAGE_TIMEOUT_MS = 55_000;
 const MAX_TRANSIENT_RETRIES = 2;
 const RETRY_BACKOFF_BASE_MS = 500;
 const MAX_429_RETRY_WAIT_MS = 15_000;
@@ -123,7 +124,7 @@ async function fetchWithRetry(url, options, signal, context = {}, deadline = Inf
       const retryAfter = parseRetryAfterSeconds(getHeader(response.headers, 'retry-after'));
       const elapsedMs = Date.now() - startedAt;
       if (response.ok) {
-        console.log('[fetchWithRetry] OpenAI image edit completed', {
+        console.log('[fetchWithRetry] Gemini image edit completed', {
           pose: context.pose,
           attempt: attempt + 1,
           elapsedMs,
@@ -135,14 +136,14 @@ async function fetchWithRetry(url, options, signal, context = {}, deadline = Inf
       }
 
       const errBody = await response.json().catch(() => ({}));
-      const errMsg = errBody.error?.message || `OpenAI API returned ${response.status}`;
+      const errMsg = errBody.error?.message || `Gemini API returned ${response.status}`;
       const err = new Error(errMsg);
       err.status = response.status;
       err.code = errBody.error?.code;
       err.retryAfter = retryAfter;
       err.requestId = requestId;
 
-      console.error('[fetchWithRetry] OpenAI image edit failed', {
+      console.error('[fetchWithRetry] Gemini image edit failed', {
         pose: context.pose,
         attempt: attempt + 1,
         elapsedMs,
@@ -181,7 +182,7 @@ async function fetchWithRetry(url, options, signal, context = {}, deadline = Inf
 
       if (response.status >= 500 && attempt < MAX_TRANSIENT_RETRIES) {
         const delay = buildRetryDelayMs(attempt);
-        console.log('[fetchWithRetry] Retrying transient OpenAI failure', {
+        console.log('[fetchWithRetry] Retrying transient Gemini failure', {
           pose: context.pose,
           attempt: attempt + 1,
           delayMs: delay,
@@ -198,7 +199,7 @@ async function fetchWithRetry(url, options, signal, context = {}, deadline = Inf
 
       const elapsedMs = Date.now() - startedAt;
       if (!error.status) {
-        console.error('[fetchWithRetry] Network error talking to OpenAI', {
+        console.error('[fetchWithRetry] Network error talking to Gemini', {
           pose: context.pose,
           attempt: attempt + 1,
           elapsedMs,
@@ -226,7 +227,7 @@ async function fetchWithRetry(url, options, signal, context = {}, deadline = Inf
 }
 
 /**
- * Generate outfit visualization using OpenAI GPT Image 1.5
+ * Generate outfit visualization using Gemini image editing
  */
 async function generateOutfitVisualization({ referencePhotoUrl, outfit, userProfile, pose = 'front' }) {
   const prompt = buildVisualizationPrompt(outfit, userProfile, pose);
@@ -237,27 +238,23 @@ async function generateOutfitVisualization({ referencePhotoUrl, outfit, userProf
   });
 
   const controller = new AbortController();
-  const deadline = Date.now() + OPENAI_TIMEOUT_MS;
-  const timeoutId = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+  const deadline = Date.now() + IMAGE_TIMEOUT_MS;
+  const timeoutId = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS);
 
   try {
-    // Call OpenAI Image Edit API with GPT Image 1.5
-    // Use fetch directly — the SDK's images.edit sends multipart/form-data
-    // which doesn't support the newer images[] JSON format
-    const apiResponse = await fetchWithRetry(OPENAI_IMAGE_EDITS_URL, {
+    // Call Gemini image editing with the reference photo as inline input
+    const geminiBody = await buildGeminiImageRequestBody({
+      prompt,
+      imageUrls: [referencePhotoUrl],
+      signal: controller.signal,
+    });
+    const apiResponse = await fetchWithRetry(GEMINI_GENERATE_CONTENT_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+        'x-goog-api-key': getGeminiApiKey(),
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        model: "gpt-image-1.5",
-        images: [{ image_url: referencePhotoUrl }],
-        prompt: prompt,
-        n: 1,
-        size: VISUALIZATION_OUTPUT_SIZE,
-        input_fidelity: "high"
-      })
+      body: JSON.stringify(geminiBody)
     }, controller.signal, { pose }, deadline);
 
     // Fetch succeeded — clear the abort timeout so body parsing + blob upload
@@ -266,12 +263,7 @@ async function generateOutfitVisualization({ referencePhotoUrl, outfit, userProf
 
     const response = await apiResponse.json();
 
-    if (!response?.data?.[0]?.b64_json) {
-      throw new Error('Invalid response from OpenAI API');
-    }
-
-    // Convert base64 to buffer for upload
-    const generatedImageBuffer = Buffer.from(response.data[0].b64_json, 'base64');
+    const generatedImageBuffer = parseGeminiImageResponse(response);
 
     // Upload to Vercel Blob
     const blob = await put(
@@ -302,7 +294,7 @@ async function generateOutfitVisualization({ referencePhotoUrl, outfit, userProf
     });
 
     if (error.name === 'AbortError') {
-      const timeoutErr = new Error('OpenAI API request timed out');
+      const timeoutErr = new Error('Gemini API request timed out');
       timeoutErr.status = 504;
       timeoutErr.code = 'timeout';
       throw timeoutErr;
@@ -319,7 +311,7 @@ async function generateOutfitVisualization({ referencePhotoUrl, outfit, userProf
     }
 
     if (error.status === 401 || error.code === 'invalid_api_key') {
-      const authError = new Error('Invalid OpenAI API key');
+      const authError = new Error('Invalid Gemini API key');
       authError.status = 401;
       authError.code = 'invalid_api_key';
       throw authError;

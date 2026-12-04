@@ -1,9 +1,10 @@
 import { put } from '@vercel/blob';
 import { randomUUID } from 'crypto';
 import { verifyAuth } from './_lib/auth.js';
+import { generateGeminiImage } from './_lib/gemini-image.js';
 
 const ENHANCED_IMAGE_BLOB_PREFIX = 'runway/item-images/enhanced';
-const OPENAI_TIMEOUT_MS = 55_000;
+const IMAGE_TIMEOUT_MS = 55_000;
 
 export const ENHANCE_ITEM_IMAGE_PROMPT = `You are a professional fashion product photographer. Re-render this clothing item as a pristine e-commerce product photo.
 
@@ -23,7 +24,7 @@ Requirements:
  * Body: { imageUrl: string, item: { name, color, category } }
  * Response: { success: true, imageUrl }
  *
- * Uses the image edits endpoint (image-to-image) to re-render the user's
+ * Uses Gemini image editing (image-to-image) to re-render the user's
  * uploaded clothing photo as a clean studio product shot.
  */
 export default async function handler(req, res) {
@@ -48,42 +49,14 @@ export default async function handler(req, res) {
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS);
 
     try {
-      const apiResponse = await fetch('https://api.openai.com/v1/images/edits', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'gpt-image-1.5',
-          images: [{ image_url: imageUrl }],
-          prompt: ENHANCE_ITEM_IMAGE_PROMPT,
-          n: 1,
-          size: '1024x1024',
-          quality: 'medium',
-          input_fidelity: 'high',
-        }),
+      const imageBuffer = await generateGeminiImage({
+        prompt: ENHANCE_ITEM_IMAGE_PROMPT,
+        imageUrls: [imageUrl],
         signal: controller.signal,
       });
-
-      if (!apiResponse.ok) {
-        const errBody = await apiResponse.json().catch(() => ({}));
-        const errMsg = errBody.error?.message || `OpenAI API returned ${apiResponse.status}`;
-        const err = new Error(errMsg);
-        err.status = apiResponse.status;
-        throw err;
-      }
-
-      const response = await apiResponse.json();
-
-      if (!response?.data?.[0]?.b64_json) {
-        throw new Error('Invalid response from OpenAI API');
-      }
-
-      const imageBuffer = Buffer.from(response.data[0].b64_json, 'base64');
 
       const blob = await put(
         `${ENHANCED_IMAGE_BLOB_PREFIX}/${randomUUID()}.png`,
@@ -122,7 +95,7 @@ export default async function handler(req, res) {
       });
     }
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
 
     return res.status(500).json({

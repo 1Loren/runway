@@ -1,56 +1,30 @@
 import { put } from '@vercel/blob';
 import { randomUUID } from 'crypto';
 import { verifyAuth } from './_lib/auth.js';
+import { generateGeminiImage } from './_lib/gemini-image.js';
 
-const OPENAI_IMAGE_EDITS_URL = 'https://api.openai.com/v1/images/edits';
 const PREPROCESSED_BLOB_PREFIX = 'runway/preprocessed';
 const PREPROCESSING_OUTPUT_SIZE = '1024x1536';
-const OPENAI_TIMEOUT_MS = 50_000;
+const IMAGE_TIMEOUT_MS = 50_000;
 
 const PREPROCESSING_PROMPT = `Remove the background entirely and place the subject on a clean, solid, light-gray studio backdrop (#F0F0F0). Keep the subject's face, body, clothing, hair, and proportions pixel-identical. Full body visible head to toe. Studio-quality even lighting, no harsh shadows. Do not alter the subject in any way — only replace the background.`;
 
 /**
- * Call OpenAI to remove background and place on studio backdrop.
+ * Call Gemini to remove background and place on studio backdrop.
  * Returns a Vercel Blob URL for the preprocessed image.
  */
 async function preprocessReferencePhoto(referencePhotoUrl) {
   console.log('[preprocessReferencePhoto] Starting preprocessing');
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS);
 
   try {
-    const apiResponse = await fetch(OPENAI_IMAGE_EDITS_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-image-1.5',
-        images: [{ image_url: referencePhotoUrl }],
-        prompt: PREPROCESSING_PROMPT,
-        n: 1,
-        size: PREPROCESSING_OUTPUT_SIZE,
-        input_fidelity: 'high',
-      }),
+    const imageBuffer = await generateGeminiImage({
+      prompt: PREPROCESSING_PROMPT,
+      imageUrls: [referencePhotoUrl],
       signal: controller.signal,
     });
-
-    if (!apiResponse.ok) {
-      const errBody = await apiResponse.json().catch(() => ({}));
-      const err = new Error(errBody.error?.message || `OpenAI API returned ${apiResponse.status}`);
-      err.status = apiResponse.status;
-      throw err;
-    }
-
-    const response = await apiResponse.json();
-
-    if (!response?.data?.[0]?.b64_json) {
-      throw new Error('Invalid response from OpenAI API');
-    }
-
-    const imageBuffer = Buffer.from(response.data[0].b64_json, 'base64');
 
     const blob = await put(
       `${PREPROCESSED_BLOB_PREFIX}/${randomUUID()}.png`,

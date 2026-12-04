@@ -1,4 +1,4 @@
-import { getOpenAIClient } from './_lib/openai.js';
+import { getOpenAIClient, CHAT_MODEL } from './_lib/openai.js';
 import { buildSystemPrompt } from './_lib/prompts.js';
 import { parseOutfitResponse } from './_lib/parse-outfits.js';
 import { verifyAuth } from './_lib/auth.js';
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     ];
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-5.2',
+      model: CHAT_MODEL,
       messages: apiMessages,
       temperature: 0.7,
       max_completion_tokens: 2000,
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     console.error('[/api/chat] Error:', error?.message || error);
 
     if (error?.status === 401) {
-      return res.status(401).json({ error: 'Invalid OpenAI API key' });
+      return res.status(401).json({ error: 'Invalid Gemini API key' });
     }
     if (error?.status === 429) {
       return res.status(429).json({ error: 'Rate limited. Please try again in a moment.' });
