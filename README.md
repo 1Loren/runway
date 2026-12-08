@@ -183,11 +183,14 @@ Create a `.env.local` file in the project root:
 |----------|----------|-------------|
 | `VITE_SUPABASE_URL` | Yes | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Yes | Supabase anonymous/public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes (server) | Supabase service_role key — required for all `/api/*` auth checks (`verifyAuth`). Set it in the Vercel dashboard for Production, not only in `.env.local`. If it is missing, login still works but every API call fails with 401. Never expose it to the browser. |
+| `SUPABASE_URL` | No (server) | Server-side Supabase URL; falls back to `VITE_SUPABASE_URL` if unset |
 | `GEMINI_API_KEY` | Yes | Google Gemini API key (chat, vision, image generation) |
 | `VERCEL_BLOB_READ_WRITE_TOKEN` | Yes | Vercel Blob storage token |
-| `VITE_OPENWEATHERMAP_API_KEY` | No | OpenWeatherMap API key (enables weather features) |
+| `VITE_OPENWEATHERMAP_API_KEY` | No | OpenWeatherMap API key (enables weather features in the browser) |
+| `OPENWEATHERMAP_API_KEY` | No (server) | Same key for server-side weather in `/api/chat`; without it, chat outfits have no weather context |
 
-`VITE_`-prefixed variables are exposed to the frontend via Vite. Server-side variables are read from `process.env`.
+`VITE_`-prefixed variables are exposed to the frontend via Vite. Server-side variables are read from `process.env`. **In Vercel, set every variable above (including the server-only ones) under Project Settings → Environment Variables for Production, then redeploy** — `.env.local` is never uploaded, so a key that only exists locally does not exist in production.
 
 ---
 
