@@ -88,9 +88,14 @@ export function sendChatMessageStreaming({
       body: JSON.stringify({ messages, wardrobeItems, profile, location, previousOutfits }),
       signal: controller.signal,
     })
-      .then(response => {
+      .then(async response => {
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+          // Surface the server's error body (e.g. verifyAuth's
+          // "Invalid or expired token") instead of only the status:
+          // "HTTP 401" alone cannot tell a bad user token from a bad
+          // Gemini key or a missing server config.
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || `HTTP ${response.status}`);
         }
 
         if (!response.body) {
