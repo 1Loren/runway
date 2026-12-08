@@ -214,4 +214,38 @@ describe('buildProfileSection with style quiz data', () => {
     const result = buildProfileSection(profile);
     expect(result).not.toContain('Style DNA');
   });
+
+  it('includes weight alongside height when set', async () => {
+    const { buildProfileSection } = await import('../api/_lib/prompts.js');
+
+    const profile = {
+      body: {
+        height: { value: 170, unit: "cm" },
+        weight: { value: 68, unit: "kg" },
+        sizePreference: "M",
+      },
+      style: { preferredStyles: ["casual"] },
+    };
+
+    const result = buildProfileSection(profile);
+    expect(result).toContain('Height: 170 cm');
+    expect(result).toContain('Weight: 68 kg');
+    expect(result).toContain('Size preference: M');
+  });
+
+  it('omits weight line when not set', async () => {
+    const { buildProfileSection } = await import('../api/_lib/prompts.js');
+
+    const profile = {
+      body: {
+        height: { value: 170, unit: "cm" },
+        weight: { value: null, unit: "kg" },
+      },
+      style: { preferredStyles: ["casual"] },
+    };
+
+    const result = buildProfileSection(profile);
+    expect(result).toContain('Height: 170 cm');
+    expect(result).not.toContain('Weight:');
+  });
 });
