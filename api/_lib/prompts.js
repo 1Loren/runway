@@ -211,6 +211,10 @@ export function buildProfileSection(profile) {
       parts.push(`- Height: ${profile.body.height.value} ${profile.body.height.unit || 'cm'}`);
       hasContent = true;
     }
+    if (profile.body.weight?.value) {
+      parts.push(`- Weight: ${profile.body.weight.value} ${profile.body.weight.unit || 'kg'}`);
+      hasContent = true;
+    }
     if (profile.body.sizePreference) {
       parts.push(`- Size preference: ${profile.body.sizePreference}`);
       hasContent = true;
