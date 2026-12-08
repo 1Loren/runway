@@ -132,6 +132,7 @@ const SAMPLE_PROFILE = {
   lastUpdated: "2024-02-11T14:30:00Z",
   body: {
     height: { value: 168, unit: "cm" },
+    weight: { value: null, unit: "kg" },
     sizePreference: "M",
   },
   style: {
@@ -4164,6 +4165,41 @@ function BodyFitCard({ profile, onSave }) {
             marginBottom: 8,
             fontFamily: "'DM Sans', sans-serif",
           }}>
+            Weight (kg)
+          </label>
+          <input
+            type="number"
+            min="0"
+            step="0.1"
+            value={draft.weight?.value || ""}
+            onChange={(e) => setDraft({
+              ...draft,
+              weight: { value: parseFloat(e.target.value) || null, unit: "kg" }
+            })}
+            placeholder="e.g., 65"
+            style={{
+              width: "100%",
+              padding: "12px 16px",
+              borderRadius: 8,
+              border: "2px solid #E5E5E5",
+              fontSize: "var(--font-body)",
+              fontFamily: "'DM Sans', sans-serif",
+              outline: "none",
+            }}
+          />
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+          <label style={{
+            display: "block",
+            fontSize: "var(--font-caption)",
+            fontWeight: 600,
+            textTransform: "uppercase",
+            letterSpacing: "0.08em",
+            color: "#999",
+            marginBottom: 8,
+            fontFamily: "'DM Sans', sans-serif",
+          }}>
             Size Preference
           </label>
           <select
@@ -4279,6 +4315,11 @@ function BodyFitCard({ profile, onSave }) {
           <div><strong>Height:</strong> {profile.body.height.value} cm</div>
         ) : (
           <div style={{ color: "#999" }}>Height: Not set</div>
+        )}
+        {profile.body.weight?.value ? (
+          <div><strong>Weight:</strong> {profile.body.weight.value} kg</div>
+        ) : (
+          <div style={{ color: "#999" }}>Weight: Not set</div>
         )}
         {profile.body.sizePreference ? (
           <div><strong>Size:</strong> {profile.body.sizePreference}</div>
