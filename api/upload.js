@@ -98,7 +98,13 @@ export default async function handler(req, res) {
       bodyType: typeof req.body,
       bodyIsBuffer: Buffer.isBuffer(req.body),
     });
-    return res.status(400).json({ error: 'Failed to parse upload. Please try again.' });
+    return res.status(400).json({
+      error: 'Failed to parse upload. Please try again.',
+      detail: parseError?.message || String(parseError),
+      code: 'PARSE_ERROR',
+      contentType: req.headers['content-type'],
+      bodyType: typeof req.body,
+    });
   }
 
   console.log('[/api/upload] File received:', {
@@ -131,7 +137,12 @@ export default async function handler(req, res) {
       fileSize: file.buffer?.length,
       mimetype: file.mimetype,
     });
-    return res.status(500).json({ error: 'Failed to store image. Please try again.' });
+    return res.status(500).json({
+      error: 'Failed to store image. Please try again.',
+      detail: uploadError?.message || String(uploadError),
+      code: 'BLOB_ERROR',
+      hasToken: !!process.env.runway_READ_WRITE_TOKEN,
+    });
   }
 }
 
