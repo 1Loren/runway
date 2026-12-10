@@ -141,6 +141,10 @@ describe('POST /api/upload handler', () => {
     }), res);
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toMatch(/parse upload/i);
+    // The real reason must travel to the client: the page used to show only
+    // the generic message while the cause stayed in server logs.
+    expect(res.body.code).toBe('PARSE_ERROR');
+    expect(res.body.detail).toMatch(/No image file/);
   });
 
   it('returns 500 when Vercel Blob put fails', async () => {
@@ -149,6 +153,9 @@ describe('POST /api/upload handler', () => {
     await handler(mockReq(), res);
     expect(res.statusCode).toBe(500);
     expect(res.body.error).toMatch(/store image/i);
+    expect(res.body.code).toBe('BLOB_ERROR');
+    expect(res.body.detail).toMatch(/Blob storage unavailable/);
+    expect(typeof res.body.hasToken).toBe('boolean');
   });
 
   it('allows all accepted MIME types', async () => {
