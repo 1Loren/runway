@@ -41,7 +41,12 @@ export async function uploadImage(file, { normalizeAspectRatio = false } = {}) {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     console.error('[upload] Server error:', { status: res.status, body });
-    throw new Error(body.error || `Upload failed (${res.status})`);
+    // Surface the server's real reason (body.detail) instead of only the
+    // generic message: the page previously showed only "Failed to upload"
+    // while the cause (parse vs. blob storage) stayed in server logs.
+    const detail = body.detail ? ` — ${body.detail}` : '';
+    const code = body.code ? ` [${body.code}]` : '';
+    throw new Error(`${body.error || `Upload failed (${res.status})`}${detail}${code}`);
   }
 
   const { url } = await res.json();
