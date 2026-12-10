@@ -1495,7 +1495,9 @@ function AddItemModal({ onClose, onAdd, onBulkAdd }) {
       setImages([{ previewUrl, uploadedUrl: imageUrl }]);
     } catch (err) {
       console.error("Image upload failed:", err, { name: file.name, type: file.type, size: file.size });
-      setUploadError("Failed to upload image. Please try again.");
+      // Show the server's real reason (parse vs. blob storage) instead of
+      // a generic message: uploadImage() already carries it in err.message.
+      setUploadError(err?.message || "Failed to upload image. Please try again.");
       URL.revokeObjectURL(previewUrl);
       setImages([]);
       setPhase("capture");
@@ -1665,7 +1667,7 @@ function AddItemModal({ onClose, onAdd, onBulkAdd }) {
       imageUrl = await uploadImage(file);
     } catch (err) {
       console.error("Import photo upload failed:", err);
-      setImportUploadError("Failed to upload image. Please try again.");
+      setImportUploadError(err?.message || "Failed to upload image. Please try again.");
       URL.revokeObjectURL(preview);
       setImportPreviewUrl(null);
       return;
@@ -5175,7 +5177,7 @@ function ReferencePhotoCard({ profile, onSave }) {
         });
     } catch (error) {
       console.error('Failed to upload reference photo:', error);
-      setUploadError('Failed to upload photo. Please try again.');
+      setUploadError(error?.message || 'Failed to upload photo. Please try again.');
     } finally {
       setIsUploading(false);
     }
